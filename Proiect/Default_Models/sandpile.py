@@ -1,23 +1,30 @@
-from grid import Grid
+from typing import List
 from engine import CellularRule
 
+
 class SandpileRule(CellularRule):
+
+    def __init__(
+        self,
+        threshold: int = 4,
+        neighborhood: str = "von_neumann",
+        radius: int = 1,
+    ):
+        if threshold < 1:
+            raise ValueError(f"threshold trebuie sa fie >= 1, primit {threshold}")
+        self.threshold = threshold
+        self._neighborhood = neighborhood
+        self._radius = radius
+
     @property
     def neighborhood_type(self) -> str:
-        return "von_neumann"
+        return self._neighborhood
 
-    def apply(self, current_state: int, neighbors: list) -> int:
-        remains = current_state % 4
-        
-        received = sum(n // 4 for n in neighbors)
-        
+    @property
+    def radius(self) -> int:
+        return self._radius
+
+    def apply(self, cell_state: int, neighbors: List[int]) -> int:
+        remains = cell_state % self.threshold
+        received = sum(int(n) // self.threshold for n in neighbors)
         return remains + received
-
-def setup_sandpile(size: int = 15) -> Grid:
-    grid = Grid(size, size, boundary="fixed", fixed_value=0, dtype=int)
-    grid.init_empty(0)
-
-    center = size // 2
-    grid.set_cell(center, center, 10000)
-
-    return grid

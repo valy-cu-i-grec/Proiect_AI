@@ -1,11 +1,11 @@
 from __future__ import annotations
+
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 import numpy as np
 
-
-from grid import Grid 
+from grid import Grid
 
 
 class SimulationHistory:
@@ -16,18 +16,14 @@ class SimulationHistory:
 
     def record(self, grid: Grid) -> None:
         if not isinstance(grid, Grid):
-            raise TypeError(f"Se aștepta o instanță de Grid, primit {type(grid).__name__}")
-        
+            raise TypeError(f"Se astepta o instanta de Grid, primit {type(grid).__name__}")
         self._history.append(grid.clone())
 
     def get_generation(self, step: int) -> Grid:
         if not self._history:
-            raise IndexError("Istoricul este gol. Nu există nicio generație salvată.")
-        
+            raise IndexError("Istoricul este gol. Nu exista nicio generatie salvata.")
         if step < -len(self._history) or step >= len(self._history):
-            raise IndexError(f"Pasul {step} este în afara limitelor (0..{len(self._history) - 1}).")
-        
-       
+            raise IndexError(f"Pasul {step} este in afara limitelor (0..{len(self._history) - 1}).")
         return self._history[step].clone()
 
     def latest(self) -> Grid:
@@ -58,7 +54,6 @@ class SimulationHistory:
         filepath.parent.mkdir(parents=True, exist_ok=True)
 
         first_grid = self._history[0]
-
         frames_data = [g.matrix.tolist() for g in self._history]
 
         payload = {
@@ -66,11 +61,12 @@ class SimulationHistory:
             "config": {
                 "height": first_grid.height,
                 "width": first_grid.width,
-                "boundary": getattr(first_grid, "boundary", getattr(first_grid, "_boundary", "fixed")),
-                "states": list(first_grid.states) if hasattr(first_grid, "states") and first_grid.states else None
+                "boundary": first_grid.boundary,
+                "fixed_value": first_grid.fixed_value,
+                "states": list(first_grid.states) if first_grid.states else None,
             },
             "total_steps": len(self._history),
-            "frames": frames_data
+            "frames": frames_data,
         }
 
         with open(filepath, "w", encoding="utf-8") as f:
@@ -80,7 +76,7 @@ class SimulationHistory:
     def load_from_json(cls, filepath: Union[str, Path]) -> SimulationHistory:
         filepath = Path(filepath)
         if not filepath.exists():
-            raise FileNotFoundError(f"Fișierul nu a fost găsit la calea: {filepath}")
+            raise FileNotFoundError(f"Fisierul nu a fost gasit la calea: {filepath}")
 
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -88,29 +84,73 @@ class SimulationHistory:
         history_instance = cls(metadata=data.get("metadata", {}))
         config = data.get("config", {})
         boundary = config.get("boundary", "fixed")
+        fixed_value = config.get("fixed_value", None)
         states = config.get("states")
 
         for frame in data.get("frames", []):
-            try:
-                restored_grid = Grid.from_matrix(matrix=frame, boundary=boundary)
-            except TypeError:
-                restored_grid = Grid.from_matrix(frame)
-
-            if states is not None and hasattr(restored_grid, "states"):
-                try:
-                    restored_grid.states = tuple(states)
-                except AttributeError:
-                    pass
-
-            if hasattr(restored_grid, "boundary"):
-                try:
-                    restored_grid.boundary = boundary
-                except AttributeError:
-                    pass
-
+            restored_grid = Grid.from_matrix(
+                matrix=frame,
+                boundary=boundary,
+                fixed_value=fixed_value,
+                states=states,
+            )
             history_instance._history.append(restored_grid)
 
         return history_instance
+
+    def to_numpy(self) -> Tuple[np.ndarray, Dict[Any, int]]:
+        if not self._history:
+            raise ValueError("Nu se poate converti un istoric gol.")
+
+        first_grid = self._history[0]
+        state_to_idx: Dict[Any, int] = {}
+
+        if first_grid.dtype.kind in ("O", "U", "S"):
+            if first_grid.states is not None:
+                vocab = list(first_grid.states)
+            else:
+                unique_states = set()
+                for g in self._history:
+                    unique_states.update(g.readonly_view().ravel().tolist())
+                vocab = sorted(unique_states, key=str)
+
+            state_to_idx = {state: idx for idx, state in enumerate(vocab)}
+
+            mapped_frames = []
+            for g in self._history:
+                raw = g.readonly_view()
+                numeric = np.empty(raw.shape, dtype=np.int32)
+                for state, idx in state_to_idx.items():
+                    numeric[raw == state] = idx
+                mapped_frames.append(numeric)
+
+            tensor = np.stack(mapped_frames, axis=0)
+            return tensor, state_to_idx
+
+        tensor = np.stack([g.readonly_view() for g in self._history], axis=0)
+        return tensor, state_to_idx
+
+    def save_to_npz(
+        self,
+        filepath: Union[str, Path],
+        feature_vector: Optional[List[float]] = None,
+    ) -> None:
+        filepath = Path(filepath)
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+
+        tensor, state_to_idx = self.to_numpy()
+
+        payload: Dict[str, Any] = {
+            "frames": tensor,
+            "metadata_json": np.array(json.dumps(self.metadata)),
+            "state_map_json": np.array(json.dumps({str(k): v for k, v in state_to_idx.items()})),
+        }
+
+        if feature_vector is not None:
+            payload["features"] = np.asarray(feature_vector, dtype=np.float32)
+
+        np.savez_compressed(filepath, **payload)
+
 
     def count_state_at_step(self, step: int, state: Any) -> int:
         grid = self.get_generation(step)
@@ -131,7 +171,6 @@ class SimulationHistory:
     def find_stability_step(self) -> Optional[int]:
         if len(self._history) < 2:
             return None
-
         for t in range(1, len(self._history)):
             if self._history[t] == self._history[t - 1]:
                 return t

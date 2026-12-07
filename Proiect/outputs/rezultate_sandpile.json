@@ -1,11 +1,33 @@
 {
   "metadata": {
-    "regula": "Sandpile"
+    "config": {
+      "name": "Sandpile",
+      "rule_family": "sandpile",
+      "dimensions": "2d",
+      "height": 9,
+      "width": 9,
+      "boundary": "fixed",
+      "fixed_value": 0,
+      "states": null,
+      "neighborhood": "von_neumann",
+      "radius": 1,
+      "rule_params": {
+        "threshold": 4
+      },
+      "init_mode": "center_impulse",
+      "init_params": {
+        "background": 0,
+        "value": 10000
+      },
+      "seed": null,
+      "symbols": {}
+    }
   },
   "config": {
     "height": 9,
     "width": 9,
     "boundary": "fixed",
+    "fixed_value": 0,
     "states": null
   },
   "total_steps": 11,

@@ -1,11 +1,36 @@
 {
   "metadata": {
-    "regula": "Rule30"
+    "config": {
+      "name": "Rule30",
+      "rule_family": "elementary_1d",
+      "dimensions": "1d",
+      "height": 1,
+      "width": 31,
+      "boundary": "toroidal",
+      "fixed_value": null,
+      "states": null,
+      "neighborhood": "1d",
+      "radius": 1,
+      "rule_params": {
+        "rule_number": 30
+      },
+      "init_mode": "center_impulse",
+      "init_params": {
+        "background": 0,
+        "value": 1
+      },
+      "seed": null,
+      "symbols": {
+        "0": " ",
+        "1": "\u2588"
+      }
+    }
   },
   "config": {
     "height": 1,
     "width": 31,
     "boundary": "toroidal",
+    "fixed_value": 0,
     "states": null
   },
   "total_steps": 16,
