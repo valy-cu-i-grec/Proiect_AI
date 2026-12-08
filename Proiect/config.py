@@ -5,7 +5,22 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
 
-KNOWN_RULE_FAMILIES = ("elementary_1d", "forest_fire", "sandpile", "life_like")
+# Toate cele 13 familii care acopera lista completa de 15 automate celulare
+KNOWN_RULE_FAMILIES = (
+    "elementary_1d",
+    "forest_fire",
+    "sandpile",
+    "generations",
+    "cyclic",
+    "voter",
+    "diffusion",
+    "epidemic",
+    "langtons_ant",
+    "traffic",
+    "schelling",
+    "falling_sand",
+    "ecosystem",
+)
 KNOWN_NEIGHBORHOODS = ("1d", "von_neumann", "moore")
 KNOWN_BOUNDARIES = ("toroidal", "fixed")
 
@@ -58,6 +73,7 @@ class AutomatonConfig:
         return cls.from_dict(json.loads(json_str))
 
     def to_feature_vector(self) -> List[float]:
+
         features: List[float] = []
 
         for fam in KNOWN_RULE_FAMILIES:
@@ -69,10 +85,17 @@ class AutomatonConfig:
         for bnd in KNOWN_BOUNDARIES:
             features.append(1.0 if self.boundary == bnd else 0.0)
 
+        p = self.rule_params
         features.append(float(self.radius))
-        features.append(float(self.rule_params.get("rule_number", 0)) / 255.0)
-        features.append(float(self.rule_params.get("p_growth", 0.0)))
-        features.append(float(self.rule_params.get("p_ignite", 0.0)))
-        features.append(float(self.rule_params.get("threshold", 0)) / 10.0)
+        features.append(float(p.get("rule_number", 0)) / 255.0)
+        features.append(float(p.get("p_growth", p.get("p_grass_growth", 0.0))))
+        features.append(float(p.get("p_ignite", p.get("p_infect", 0.0))))
+        features.append(float(p.get("threshold", p.get("infection_threshold", 0))) / 10.0)
+        features.append(float(p.get("num_states", 0)) / 10.0)
+        features.append(float(p.get("alpha", 0.0) or 0.0))
+        features.append(float(p.get("recovery_turns", 0)) / 10.0)
+        features.append(float(p.get("max_velocity", 0)) / 10.0)
+        features.append(float(p.get("p_brake", 0.0)))
+        features.append(float(p.get("tolerance", 0.0)))
 
         return features
