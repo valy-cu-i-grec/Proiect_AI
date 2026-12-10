@@ -1,8 +1,8 @@
 from dataclasses import replace
 from pathlib import Path
-
+import numpy as np
 from config import AutomatonConfig
-from Default_models_run import get_default_experiments
+from Default_models_run import get_all_experiments
 from factory import AutomatonFactory
 from storage import SimulationHistory
 
@@ -17,28 +17,51 @@ SPLIT_SEEDS = {
 }
 
 
-def get_dataset_configs() -> list[AutomatonConfig]:
-    configs = []
+def make_dataset_config(base_config: AutomatonConfig, seed: int) -> AutomatonConfig:
+    config = replace(base_config, seed=seed)
+    rng = np.random.default_rng(seed)
 
-    for config, _ in get_default_experiments():
-        if config.rule_family == "elementary_1d":
-            config = replace(
-                config,
-                states=[0, 1],
-                init_mode="random",
-                init_params={"states": [0, 1]},
-            )
+    if config.rule_family == "elementary_1d":
+        return replace(
+            config,
+            states=[0, 1],
+            init_mode="random",
+            init_params={"states": [0, 1]},
+        )
 
-        elif config.rule_family == "sandpile":
-            config = replace(
-                config,
-                init_mode="random",
-                init_params={"states": list(range(8))},
-            )
+    if config.rule_family == "sandpile":
+        return replace(
+            config,
+            init_mode="random",
+            init_params={"states": list(range(8))},
+        )
 
-        configs.append(config)
+    if config.rule_family == "langtons_ant":
+        return replace(
+            config,
+            init_mode="random",
+            init_params={"states": [0, 1], "probabilities": [0.9, 0.1]},
+        )
 
-    return configs
+    if config.rule_family == "generations" and config.init_mode == "center_impulse":
+        return replace(
+            config,
+            init_mode="random",
+            init_params={"states": [0, 1], "probabilities": [0.97, 0.03]},
+        )
+
+    if config.rule_family == "diffusion":
+        matrix = np.zeros((config.height, config.width), dtype=float)
+        row = rng.integers(config.height)
+        col = rng.integers(config.width)
+        matrix[row, col] = rng.uniform(50.0, 100.0)
+        return replace(
+            config,
+            init_mode="matrix",
+            init_params={"matrix": matrix.tolist()},
+        )
+
+    return config
 
 
 def save_simulation(config: AutomatonConfig, output_path: Path) -> None:
@@ -52,7 +75,7 @@ def save_simulation(config: AutomatonConfig, output_path: Path) -> None:
 
 
 def main() -> None:
-    for base_config in get_dataset_configs():
+    for base_config, _ in get_all_experiments():
         automaton_dir = base_config.name.lower()
 
         for split_name, seeds in SPLIT_SEEDS.items():
@@ -60,7 +83,7 @@ def main() -> None:
             output_dir.mkdir(parents=True, exist_ok=True)
 
             for seed in seeds:
-                config = replace(base_config, seed=seed)
+                config = make_dataset_config(base_config, seed)
                 output_path = output_dir / f"seed_{seed}.npz"
                 save_simulation(config, output_path)
 
